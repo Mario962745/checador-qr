@@ -1,10 +1,12 @@
 {
   "name": "checador-qr",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Registro electrónico de jornada laboral con código QR (LFT art. 132, fr. XXXIV)",
   "type": "module",
   "main": "server.js",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node server.js"
   },

@@ -56,9 +56,9 @@ async function actualizar() {
     const [h, m, s] = d.hora.split(':').map(Number);
     const n = new Date(); desfase = (h * 3600 + m * 60 + s) - (n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds());
   } catch (e) {
-    $('error').textContent = 'No se pudo obtener el código: ' + (e.message || 'sin conexión') + '. Reintentando…';
+    $('error').textContent = 'No se pudo obtener el código: ' + (e.message || 'sin conexión') + '. Reintentando… Mientras tanto, abre ' + location.host + '/r en tu celular para guardar tu registro.';
     $('error').classList.remove('oculto');
-    renovarEn = 5;
+    renovarEn = 5; $('qr').innerHTML = '';   // un código vencido solo confunde
   }
 }
 function tic() {

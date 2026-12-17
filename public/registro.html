@@ -60,6 +60,46 @@
     <p class="muted" id="ubicacionInfo">La hora que cuenta es la del servidor de la empresa, no la de tu celular.</p>
   </section>
 
+  <!-- Cambio de NIP -->
+  <section id="vPin" class="panel pila oculto">
+    <h2>Elige tu propio NIP</h2>
+    <p class="muted">Con tu NIP se comprueba que tus registros son tuyos. No lo compartas con nadie, tampoco con tu jefe o con administración.</p>
+    <form id="fPin" class="pila">
+      <div><label for="pActual">NIP actual</label><input id="pActual" type="password" inputmode="numeric" autocomplete="current-password" required></div>
+      <div><label for="pNuevo">NIP nuevo (4 a 8 dígitos)</label><input id="pNuevo" type="password" inputmode="numeric" pattern="\d{4,8}" autocomplete="new-password" required></div>
+      <div><label for="pRepite">Repite el NIP nuevo</label><input id="pRepite" type="password" inputmode="numeric" autocomplete="new-password" required></div>
+      <button class="grande">Guardar NIP</button>
+    </form>
+  </section>
+
+  <!-- Sin conexión: registro alternativo -->
+  <section id="vOffline" class="pila oculto">
+    <div class="panel pila">
+      <h2>Sin conexión con el sistema</h2>
+      <p id="oNombre"></p>
+      <p class="muted">Puedes guardar tu registro en este celular. Se enviará al abrir esta página con conexión y quedará marcado como registro alternativo.</p>
+      <div id="oBotones" class="pila"></div>
+      <button class="sec" onclick="location.reload()">Reintentar conexión</button>
+    </div>
+    <div class="panel" id="oPendientes"></div>
+  </section>
+
+  <!-- Incidencias -->
+  <section id="vIncidencias" class="panel pila oculto">
+    <h2>Incidencias y aclaraciones</h2>
+    <form id="fInc" class="pila">
+      <div><label for="iTipo">¿Qué quieres reportar?</label><select id="iTipo"></select></div>
+      <div><label for="iDesde" id="iDesdeL">Fecha</label><input id="iDesde" type="date" required></div>
+      <div id="iHastaC"><label for="iHasta">Hasta</label><input id="iHasta" type="date"></div>
+      <div><label for="iCom">Descripción</label><textarea id="iCom" rows="3" required minlength="5" placeholder="Ej. Salí a las 18:30 y olvidé registrar"></textarea></div>
+      <p class="muted" id="iNota"></p>
+      <button class="grande">Enviar</button>
+    </form>
+    <h3>Mis solicitudes</h3>
+    <div id="iLista"></div>
+    <button class="sec" onclick="mostrarInicio()">Volver</button>
+  </section>
+
   <!-- Comprobante -->
   <section id="vListo" class="panel comprobante pila oculto">
     <div class="check" aria-hidden="true">✓</div>
@@ -75,6 +115,7 @@
     <h2>Mis registros por semana</h2>
     <p class="muted">Revisa cada semana terminada y confirma si estás de acuerdo, o escribe tu observación. Tu respuesta queda registrada con fecha y sello.</p>
     <div id="semanas"></div>
+    <button class="sec" id="bMas" onclick="verHistorial(semanasVistas + 8)">Ver semanas anteriores</button>
     <button class="sec" onclick="mostrarInicio()">Volver</button>
   </section>
 
@@ -85,21 +126,30 @@
 
   <footer id="pie" class="oculto">
     <button onclick="verHistorial()">Ver mis registros</button> ·
+    <button onclick="verIncidencias()">Incidencias y aclaraciones</button> ·
+    <button onclick="msg(''); ver('vPin')">Cambiar mi NIP</button> ·
     <button onclick="desvincular()">Desvincular este celular</button>
   </footer>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const vistas = ['vVincular', 'vRegistrar', 'vListo', 'vHistorial', 'vSinQr'];
+const vistas = ['vVincular', 'vRegistrar', 'vListo', 'vHistorial', 'vSinQr', 'vPin', 'vOffline', 'vIncidencias'];
 const t = new URLSearchParams(location.search).get('t');
-let pase = null, yo = null, ubic = null;
+let pase = null, yo = null, ubic = null, semanasVistas = 5;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const guardado = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
+const guardar = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+class SinConexion extends Error {}
 
 function ver(id) { vistas.forEach((v) => $(v).classList.toggle('oculto', v !== id)); }
 function msg(texto, tipo = 'err') { const m = $('mensaje'); m.textContent = texto; m.className = 'msg ' + tipo; if (!texto) m.classList.add('oculto'); }
 async function api(url, body) {
-  const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  let r;
+  try { r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}); }
+  catch { throw new SinConexion('No hay conexión con el sistema'); }
+  if (r.status >= 502) throw new SinConexion('El sistema no está disponible en este momento');
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Error de conexión');
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Error de conexión'), { estado: r.status });
   return d;
 }
 
@@ -108,11 +158,51 @@ async function iniciar() {
   if (t) history.replaceState(null, '', '/r');
   try {
     if (t) { const e = await api('/api/escaneo', { t }); pase = e.pase; $('titulo').textContent = e.kiosco; }
-  } catch (e) { msg(e.message); }
-  await mostrarInicio();
-  if (pase && navigator.geolocation) {
+  } catch (e) { if (!(e instanceof SinConexion)) msg(e.message); }
+  if (navigator.geolocation && (pase || guardado('yo', null))) pedirUbicacion();
+  try { await enviarPendientes(); await mostrarInicio(); }
+  catch (e) { if (e instanceof SinConexion) mostrarOffline(); else msg(e.message); }
+}
+function pedirUbicacion() {
+  {
     navigator.geolocation.getCurrentPosition((p) => { ubic = p.coords; }, () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
   }
+}
+
+// ---------- Registro alternativo (sin conexión)
+function mostrarOffline() {
+  const g = guardado('yo', null);
+  if (!g) { msg('No hay conexión con el sistema. Avisa a tu supervisor para usar la hoja de registro alternativo.'); return; }
+  $('empresa').textContent = g.empresa; $('oNombre').innerHTML = '<b>' + esc(g.nombre) + '</b>';
+  $('oBotones').innerHTML = Object.entries({ ENTRADA: 'Guardar entrada', INICIO_DESCANSO: 'Guardar inicio de descanso', FIN_DESCANSO: 'Guardar fin de descanso', SALIDA: 'Guardar salida' })
+    .map(([k, v]) => `<button class="grande ${k}" onclick="guardarOffline('${k}')">${v}</button>`).join('');
+  pintarPendientes(); $('pie').classList.add('oculto'); ver('vOffline');
+}
+function pintarPendientes() {
+  const p = guardado('pendientes', []);
+  $('oPendientes').innerHTML = '<h3>Guardados en este celular</h3>' + (p.map((x) => `<div>${esc(x.tipo.replace('_', ' ').toLowerCase())} · ${new Date(x.hora).toLocaleString('es-MX')}</div>`).join('') || '<p class="muted">Ninguno.</p>');
+}
+function guardarOffline(tipo) {
+  const p = guardado('pendientes', []), ult = p.at(-1);
+  if (ult && ult.tipo === tipo && Date.now() - ult.hora < 120000) return msg('Ya guardaste ese registro hace un momento.');
+  p.push({ uid: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12), numero: guardado('yo').numero, tipo, hora: Date.now(),
+    lat: ubic?.latitude, lon: ubic?.longitude, precision: ubic?.accuracy });
+  guardar('pendientes', p); pintarPendientes();
+  msg('Registro guardado en este celular. Abre esta página cuando haya conexión para enviarlo.', 'ok');
+}
+async function enviarPendientes() {
+  const lista = guardado('pendientes', []); let enviados = 0; const errores = [];
+  for (const x of lista) {
+    try { await api('/api/registro-alternativo', { ...x, enviado: Date.now() }); enviados++; }
+    catch (e) {
+      if (e instanceof SinConexion) throw e;
+      errores.push(e.message);
+      if (e.estado !== 400) continue;         // sin vincular o de otra persona: se conserva en el celular
+    }
+    guardar('pendientes', guardado('pendientes', []).filter((y) => y.uid !== x.uid));
+  }
+  if (errores.length) msg('Hay registros guardados que no se pudieron enviar: ' + [...new Set(errores)].join(' '));
+  else if (enviados) msg(`Se enviaron ${enviados} registro(s) guardados sin conexión.`, 'ok');
 }
 
 async function mostrarInicio() {
@@ -120,7 +210,12 @@ async function mostrarInicio() {
   $('empresa').textContent = yo.empresa;
   $('pie').classList.toggle('oculto', !yo.vinculado);
   if (!yo.vinculado) return ver(pase ? 'vVincular' : 'vSinQr');
-  if (!pase) return ver('vSinQr');
+  guardar('yo', { numero: yo.empleado.numero, nombre: yo.empleado.nombre, empresa: yo.empresa });
+  if (yo.cambiar_pin) return ver('vPin');
+  if (!pase && !yo.teletrabajo) return ver('vSinQr');
+  if (!pase) $('titulo').textContent = 'Teletrabajo';
+  $('ubicacionInfo').textContent = pase ? 'La hora que cuenta es la del servidor de la empresa, no la de tu celular.'
+    : 'Este registro quedará como teletrabajo. Si hoy estás en el centro de trabajo, escanea el código QR.';
   $('nombre').textContent = yo.empleado.nombre;
   $('ultimo').textContent = yo.ultimo ? `Último registro: ${yo.ultimo.nombre_tipo.toLowerCase()} el ${yo.ultimo.fecha} a las ${yo.ultimo.hora}` : 'Aún no tienes registros.';
   const [sug, otro] = yo.opciones;
@@ -134,15 +229,48 @@ async function mostrarInicio() {
 
 $('fVincular').onsubmit = async (ev) => {
   ev.preventDefault(); msg('');
-  try { await api('/api/vincular', { numero: $('numero').value, pin: $('pin').value }); $('pin').value = ''; await mostrarInicio(); }
+  try { await api('/api/vincular', { numero: $('numero').value, pin: $('pin').value }); $('pin').value = ''; await enviarPendientes(); await mostrarInicio(); }
   catch (e) { msg(e.message); }
+};
+$('fPin').onsubmit = async (ev) => {
+  ev.preventDefault(); msg('');
+  if ($('pNuevo').value !== $('pRepite').value) return msg('Los NIP nuevos no coinciden');
+  try { await api('/api/cambiar-pin', { actual: $('pActual').value, nuevo: $('pNuevo').value }); ev.target.reset(); msg('Tu NIP quedó guardado.', 'ok'); await mostrarInicio(); }
+  catch (e) { msg(e.message); }
+};
+
+// ---------- Incidencias
+async function verIncidencias() {
+  msg('');
+  try {
+    const d = await api('/api/mis-incidencias');
+    $('iTipo').innerHTML = ['ACLARACION', ...Object.keys(yo.tipos_incidencia).filter((k) => k !== 'ACLARACION')].map((k) => `<option value="${k}">${esc(yo.tipos_incidencia[k])}</option>`).join('');
+    $('iDesde').value = yo.hoy; $('iHasta').value = yo.hoy; $('iTipo').onchange();
+    $('iLista').innerHTML = d.map((i) => `<div class="semana"><b>${esc(i.nombre_tipo)}</b> · ${i.desde}${i.hasta !== i.desde ? ' al ' + i.hasta : ''}
+      <span class="chip ${i.estado === 'Aprobada' ? 'DENTRO' : i.estado === 'Rechazada' ? 'anulado' : ''}">${i.estado}</span>
+      <div>${esc(i.comentario)}</div>${i.respuesta ? '<div class="muted">Respuesta: ' + esc(i.respuesta) + '</div>' : ''}</div>`).join('') || '<p class="muted">Aún no tienes solicitudes.</p>';
+    ver('vIncidencias');
+  } catch (e) { msg(e.message); }
+}
+$('iTipo').onchange = () => {
+  const acl = $('iTipo').value === 'ACLARACION';
+  $('iHastaC').classList.toggle('oculto', acl); $('iDesdeL').textContent = acl ? 'Fecha del registro' : 'Desde';
+  $('iDesde').min = acl ? yo.aclaracion_desde : ''; $('iDesde').max = acl ? yo.hoy : '';
+  $('iNota').textContent = acl ? 'Puedes pedir aclaraciones dentro de los 15 días siguientes al registro.' : '';
+};
+$('fInc').onsubmit = async (ev) => {
+  ev.preventDefault();
+  try {
+    const d = await api('/api/incidencia', { tipo: $('iTipo').value, desde: $('iDesde').value, hasta: $('iHasta').value, comentario: $('iCom').value });
+    $('iCom').value = ''; await verIncidencias(); msg(`Solicitud enviada (folio ${d.folio}).`, 'ok');
+  } catch (e) { msg(e.message); }
 };
 
 async function registrar(tipo) {
   msg('');
   [$('bSugerido'), $('bOtro')].forEach((b) => (b.disabled = true));
   try {
-    const d = await api('/api/registrar', { pase, tipo, lat: ubic?.latitude, lon: ubic?.longitude, precision: ubic?.accuracy });
+    const d = await api('/api/registrar', { pase, teletrabajo: !pase, tipo, lat: ubic?.latitude, lon: ubic?.longitude, precision: ubic?.accuracy });
     pase = null;
     $('cTipo').textContent = d.nombre_tipo + (['ENTRADA', 'SALIDA'].includes(d.tipo) ? ' registrada' : ' registrado');
     $('cTipo').style.color = d.tipo === 'SALIDA' ? 'var(--salida)' : d.tipo === 'INICIO_DESCANSO' ? '#6b5a0f' : 'var(--entrada)';
@@ -151,15 +279,14 @@ async function registrar(tipo) {
     $('cFolio').textContent = `Folio ${d.folio} · Sello ${d.sello}`;
     ver('vListo');
     navigator.vibrate?.(120);
-  } catch (e) { msg(e.message); }
+  } catch (e) { if (e instanceof SinConexion) { msg(e.message); mostrarOffline(); } else msg(e.message); }
   finally { [$('bSugerido'), $('bOtro')].forEach((b) => (b.disabled = false)); }
 }
 
-async function verHistorial() {
-  msg('');
+async function verHistorial(n = 5) {
+  msg(''); semanasVistas = n;
   try {
-    const d = await api('/api/mis-registros');
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const d = await api('/api/mis-registros?semanas=' + n);
     const fmt = (f) => new Date(f + 'T12:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
     $('semanas').innerHTML = d.semanas.map((s) => {
       const c = s.conformidad;
@@ -193,10 +320,12 @@ async function confirmar(desde, acuerdo) {
 async function desvincular() {
   if (!confirm('¿Desvincular este celular? Tendrás que volver a ingresar tu número y NIP.')) return;
   await api('/api/desvincular', {});
+  localStorage.removeItem('yo');
   msg('Celular desvinculado.', 'ok');
   await mostrarInicio();
 }
 
+navigator.serviceWorker?.register('/sw.js').catch(() => {});
 iniciar();
 </script>
 </body>

@@ -46,13 +46,17 @@
     <button data-tab="jornadas">Jornadas</button>
     <button data-tab="extras">Horas extra y conformidad</button>
     <button data-tab="registros">Registros</button>
+    <button data-tab="incidencias">Incidencias <span class="chip anulado oculto" id="nPend"></span></button>
+    <button data-tab="documentos">Documentos para la autoridad</button>
     <button data-tab="empleados">Empleados</button>
     <button data-tab="kioscos">Kioscos (QR)</button>
+    <button data-tab="empresa">Empresa y respaldos</button>
     <button data-tab="integridad">Integridad y bitácora</button>
     <button data-tab="cuenta">Cuenta</button>
   </nav>
   <main>
     <div id="mApp" class="msg oculto" role="status"></div>
+    <div id="mFalta" class="msg warn oculto" style="margin-bottom:1rem"></div>
 
     <!-- HOY -->
     <section data-panel="hoy" class="pila">
@@ -79,11 +83,11 @@
       </div>
       <div class="panel pila">
         <h2>Resumen por persona</h2>
-        <div class="tabla-wrap"><table><thead><tr><th>No.</th><th>Nombre</th><th class="num">Días</th><th class="num">Horas totales</th><th class="num">Incidencias</th></tr></thead><tbody id="tResumen"></tbody></table></div>
+        <div class="tabla-wrap"><table><thead><tr><th>No.</th><th>Nombre</th><th class="num">Días</th><th class="num">Horas totales</th><th class="num">Con observaciones</th></tr></thead><tbody id="tResumen"></tbody></table></div>
       </div>
       <div class="panel pila">
         <h2>Detalle de jornadas</h2>
-        <div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>No.</th><th>Nombre</th><th>Entrada</th><th>Salida</th><th>Descansos</th><th class="num">Horas efectivas</th><th>Observaciones</th></tr></thead><tbody id="tJornadas"></tbody></table></div>
+        <div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>No.</th><th>Nombre</th><th>Entrada</th><th>Salida</th><th>Descansos</th><th class="num">Ordinarias</th><th class="num">Extra</th><th>Observaciones</th></tr></thead><tbody id="tJornadas"></tbody></table></div>
       </div>
     </section>
 
@@ -111,9 +115,70 @@
         <button onclick="cargarRegistros()">Consultar</button>
         <button class="sec" onclick="exportar('registros')">Exportar CSV</button>
         <button class="sec" onclick="abrirCorreccion()">Agregar registro faltante</button>
+        <a class="btn sec" href="/static/contingencia.html" target="_blank" rel="noopener">Hoja para contingencias</a>
       </div>
       <p class="muted">Los registros no se pueden editar ni borrar. Para corregir, se agrega un registro faltante o se anula uno erróneo; ambos quedan con motivo y con el nombre de quien lo hizo.</p>
       <div class="panel"><div class="tabla-wrap"><table><thead><tr><th>Folio</th><th>Fecha</th><th>Hora</th><th>Nombre</th><th>Tipo</th><th>Origen</th><th>Registró</th><th>Kiosco / motivo</th><th></th></tr></thead><tbody id="tRegistros"></tbody></table></div></div>
+    </section>
+
+    <!-- INCIDENCIAS -->
+    <section data-panel="incidencias" class="pila oculto">
+      <div class="panel pila">
+        <h2>Registrar incidencia</h2>
+        <form id="fInc" class="fila">
+          <div><label>Empleado</label><select name="empleado_id" class="selEmp" required></select></div>
+          <div><label>Tipo</label><select name="tipo" id="iTipo"></select></div>
+          <div><label>Desde</label><input type="date" name="desde" required></div>
+          <div><label>Hasta</label><input type="date" name="hasta"></div>
+          <div style="flex-basis:260px"><label>Descripción</label><input name="comentario" required minlength="5"></div>
+          <button>Registrar</button>
+        </form>
+      </div>
+      <div class="panel pila">
+        <div class="fila"><h2 style="flex:1">Incidencias y aclaraciones</h2>
+          <select id="iFiltro" style="flex:0 0 200px" onchange="cargarIncidencias()"><option value="1">Pendientes</option><option value="">Todas</option></select></div>
+        <p class="muted">Aprobar una aclaración no cambia las horas: si procede, agrega o anula el registro en la pestaña Registros.</p>
+        <div class="tabla-wrap"><table><thead><tr><th>Folio</th><th>Nombre</th><th>Tipo</th><th>Fechas</th><th>Descripción</th><th>Registró</th><th>Estado</th><th></th></tr></thead><tbody id="tInc"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- DOCUMENTOS -->
+    <section data-panel="documentos" class="pila oculto">
+      <div class="panel pila">
+        <h2>Generar documento electrónico</h2>
+        <p class="muted">Incluye los datos de la empresa y de cada persona, jornadas, horas ordinarias y extraordinarias, descansos e incidencias.</p>
+        <div class="fila">
+          <div><label>Desde</label><input type="date" id="dDesde"></div>
+          <div><label>Hasta</label><input type="date" id="dHasta"></div>
+          <div><label>Empleado</label><select id="dEmp" class="selEmp"></select></div>
+          <button onclick="documento('pdf')">PDF</button><button class="sec" onclick="documento('csv')">CSV</button><button class="sec" onclick="documento('json')">JSON</button>
+        </div>
+      </div>
+      <div class="panel pila">
+        <h2>Comprobar un documento</h2>
+        <p class="muted">Elige un archivo generado aquí para saber si es auténtico y no se modificó. El archivo no se sube.</p>
+        <input type="file" id="dArchivo" accept=".pdf,.csv,.json"><div id="dResultado"></div>
+      </div>
+      <div class="panel"><div class="tabla-wrap"><table><thead><tr><th>Folio</th><th>Formato</th><th>Periodo</th><th>Generado</th><th>Por</th></tr></thead><tbody id="tDoc"></tbody></table></div></div>
+    </section>
+
+    <!-- EMPRESA -->
+    <section data-panel="empresa" class="pila oculto">
+      <div class="panel pila" style="max-width:640px">
+        <h2>Datos de la persona empleadora</h2>
+        <form id="fEmpresa" class="pila">
+          <div><label>Nombre o razón social *</label><input name="razon_social" required></div>
+          <div class="fila"><div><label>RFC</label><input name="rfc" maxlength="13"></div><div><label>Registro patronal</label><input name="registro_patronal" maxlength="20"></div></div>
+          <p class="muted">Se necesita al menos el RFC o el registro patronal. Aparecen en todos los documentos.</p>
+          <button>Guardar</button>
+        </form>
+      </div>
+      <div class="panel pila" style="max-width:640px">
+        <h2>Respaldos</h2>
+        <p class="muted">Se crea uno al día y se conservan los últimos 30 en el mismo servidor. Descarga uno con frecuencia y guárdalo en otro lugar: contiene datos personales.</p>
+        <button onclick="crearRespaldo()">Respaldar ahora</button>
+        <div class="tabla-wrap"><table><thead><tr><th>Archivo</th><th class="num">Tamaño</th><th></th></tr></thead><tbody id="tResp"></tbody></table></div>
+      </div>
     </section>
 
     <!-- EMPLEADOS -->
@@ -123,15 +188,16 @@
         <form id="fEmp" class="fila">
           <div><label>No. empleado *</label><input name="numero" required></div>
           <div style="flex-basis:240px"><label>Nombre completo *</label><input name="nombre" required></div>
-          <div><label>Puesto</label><input name="puesto"></div>
+          <div><label>Puesto o categoría *</label><input name="puesto" required></div>
           <div><label>RFC</label><input name="rfc" maxlength="13"></div>
-          <div><label>CURP</label><input name="curp" maxlength="18"></div>
+          <div><label>CURP *</label><input name="curp" minlength="18" maxlength="18" required></div>
           <div><label>Jornada semanal (h)</label><input name="horas_semana" type="number" min="1" max="48" step="0.5" placeholder="Máximo legal"></div>
           <div><label>NIP inicial * (4–8 dígitos)</label><input name="pin" inputmode="numeric" pattern="\d{4,8}" required></div>
+          <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="teletrabajo" value="1" style="width:auto"> Puede hacer teletrabajo</label>
           <button>Dar de alta</button>
         </form>
       </div>
-      <div class="panel"><div class="tabla-wrap"><table><thead><tr><th>No.</th><th>Nombre</th><th>Puesto</th><th>RFC</th><th>Celular</th><th>Estado</th><th></th></tr></thead><tbody id="tEmp"></tbody></table></div></div>
+      <div class="panel"><div class="tabla-wrap"><table><thead><tr><th>No.</th><th>Nombre</th><th>Puesto</th><th>CURP</th><th>Celular</th><th>Estado</th><th></th></tr></thead><tbody id="tEmp"></tbody></table></div></div>
     </section>
 
     <!-- KIOSCOS -->
@@ -190,10 +256,20 @@
       <div><label>Empleado</label><select name="empleado_id" class="selEmp" required></select></div>
       <div><label>Tipo</label><select name="tipo"><option value="ENTRADA">Entrada</option><option value="SALIDA">Salida</option><option value="INICIO_DESCANSO">Inicio de descanso</option><option value="FIN_DESCANSO">Fin de descanso</option></select></div>
       <div><label>Fecha y hora (hora local)</label><input type="datetime-local" name="fecha_hora"></div>
+      <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="alternativo" value="1" style="width:auto"> Viene de un registro alternativo (hoja en papel por falla del sistema)</label>
     </div>
     <p id="dCorrAnular" class="msg warn oculto"></p>
     <div><label>Motivo (obligatorio)</label><textarea name="motivo" rows="3" required placeholder="Ej. Olvidó registrar salida; confirmado por su supervisor"></textarea></div>
     <div class="acciones"><button type="button" class="sec" onclick="dCorr.close()">Cancelar</button><button id="bCorr" type="submit">Guardar</button></div>
+  </form>
+</dialog>
+
+<!-- Diálogo: responder incidencia -->
+<dialog id="dRes">
+  <form id="fRes" class="pila" method="dialog">
+    <h2>Responder solicitud</h2>
+    <div><label>Respuesta para la persona trabajadora (obligatoria)</label><textarea name="respuesta" rows="3" required minlength="5"></textarea></div>
+    <div class="acciones"><button type="button" class="sec" onclick="dRes.close()">Cancelar</button><button class="peligro" value="no">Rechazar</button><button value="si">Aprobar</button></div>
   </form>
 </dialog>
 
@@ -206,7 +282,8 @@
     <div><label>Puesto</label><input name="puesto"></div>
     <div class="fila"><div><label>RFC</label><input name="rfc"></div><div><label>CURP</label><input name="curp"></div></div>
     <div><label>Jornada semanal pactada (h, vacío = máximo legal)</label><input name="horas_semana" type="number" min="1" max="48" step="0.5"></div>
-    <div><label>Nuevo NIP (dejar vacío para no cambiar)</label><input name="pin" inputmode="numeric" pattern="\d{4,8}"></div>
+    <div><label>NIP temporal nuevo (solo si lo olvidó; tendrá que cambiarlo)</label><input name="pin" inputmode="numeric" pattern="\d{4,8}"></div>
+    <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="teletrabajo" style="width:auto"> Puede hacer teletrabajo (registra sin código QR)</label>
     <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="revocar_celular" style="width:auto"> Desvincular su celular actual</label>
     <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="activo" style="width:auto"> Activo (desmarcar para dar de baja)</label>
     <div class="acciones"><button type="button" class="sec" onclick="dEmp.close()">Cancelar</button><button type="submit">Guardar</button></div>
@@ -216,7 +293,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let empleados = [], hoy = '', ultimosRegistros = [], nombresTipo = {};
+let empleados = [], hoy = '', ultimosRegistros = [], nombresTipo = {}, origenes = {};
 
 async function api(url, body) {
   const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -241,7 +318,13 @@ async function iniciar() {
   let yo; try { yo = await api('/api/admin/yo'); } catch { return mostrarLogin(); }
   $('vLogin').classList.add('oculto'); $('vApp').classList.remove('oculto');
   $('empresa').textContent = yo.empresa; $('quien').textContent = yo.nombre + ' (' + yo.usuario + ')';
-  hoy = yo.hoy; nombresTipo = yo.nombres;
+  hoy = yo.hoy; nombresTipo = yo.nombres; origenes = yo.origenes;
+  const pat = yo.datos_empresa; for (const k in pat) $('fEmpresa')[k].value = pat[k];
+  $('mFalta').textContent = 'Falta capturar el RFC o el registro patronal de la empresa en la pestaña Empresa y respaldos.';
+  $('mFalta').classList.toggle('oculto', !!(pat.rfc || pat.registro_patronal));
+  $('iTipo').innerHTML = Object.entries(yo.tipos_incidencia).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  $('dDesde').value = hoy.slice(0, 8) + '01'; $('dHasta').value = hoy; $('fInc').desde.value = hoy; $('fInc').hasta.value = hoy;
+  $('nPend').textContent = yo.pendientes; $('nPend').classList.toggle('oculto', !yo.pendientes);
   $('infoJornada').textContent = `Jornada semanal máxima legal este año: ${yo.jornada_legal} h (se puede fijar otra menor por persona en Empleados). Las primeras ${yo.horas_extra_dobles} h extra de cada semana se pagan al doble y el excedente al triple. Cálculo informativo; verifíquelo con su contador o abogado.`;
   { const l = new Date(hoy + 'T12:00'); l.setDate(l.getDate() - ((l.getDay() + 6) % 7) - 28); $('eDesde').value = l.toISOString().slice(0, 10); $('eHasta').value = hoy; }
   const lunes = new Date(hoy + 'T12:00'); lunes.setDate(lunes.getDate() - ((lunes.getDay() + 6) % 7));
@@ -255,7 +338,7 @@ async function iniciar() {
 document.querySelectorAll('nav.tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('nav.tabs button').forEach((x) => x.setAttribute('aria-selected', x === b));
   document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('oculto', p.dataset.panel !== b.dataset.tab));
-  ({ hoy: cargarHoy, jornadas: cargarJornadas, extras: cargarExtras, registros: cargarRegistros, empleados: cargarEmpleados, kioscos: cargarKioscos, integridad: cargarBitacora, cuenta: cargarAdmins })[b.dataset.tab]?.();
+  ({ hoy: cargarHoy, jornadas: cargarJornadas, extras: cargarExtras, registros: cargarRegistros, incidencias: cargarIncidencias, documentos: cargarDocumentos, empresa: cargarRespaldos, empleados: cargarEmpleados, kioscos: cargarKioscos, integridad: cargarBitacora, cuenta: cargarAdmins })[b.dataset.tab]?.();
 });
 
 const cargarHoy = conAviso(async () => {
@@ -286,8 +369,8 @@ const cargarJornadas = conAviso(async () => {
   const d = await api('/api/admin/jornadas?' + qs('j'));
   $('tJornadas').innerHTML = d.map((j) => `<tr><td>${j.fecha}</td><td>${esc(j.numero)}</td><td>${esc(j.nombre)}</td>
     <td>${j.entrada || '—'}</td><td>${j.salida ? j.salida + (j.salida_fecha !== j.fecha ? ' <span class="muted">(' + j.salida_fecha + ')</span>' : '') : '—'}</td>
-    <td>${esc(j.descansos || '—')}</td><td class="num">${j.horas ?? '—'}</td><td>${j.observaciones ? '<span class="chip">' + esc(j.observaciones) + '</span>' : ''}</td></tr>`).join('')
-    || '<tr><td colspan="8" class="muted">Sin jornadas en el periodo.</td></tr>';
+    <td>${esc(j.descansos || '—')}</td><td class="num">${j.horas_ordinarias ?? '—'}</td><td class="num">${j.horas_extra ?? '—'}</td><td>${j.observaciones ? '<span class="chip">' + esc(j.observaciones) + '</span>' : ''}</td></tr>`).join('')
+    || '<tr><td colspan="9" class="muted">Sin jornadas en el periodo.</td></tr>';
   const res = {};
   for (const j of d) {
     const r = res[j.empleado_id] ??= { numero: j.numero, nombre: j.nombre, dias: new Set(), horas: 0, inc: 0 };
@@ -303,7 +386,7 @@ const cargarRegistros = conAviso(async () => {
   $('tRegistros').innerHTML = d.map((r) => `<tr style="${r.anulado_por ? 'opacity:.55;text-decoration:line-through' : ''}">
     <td>${r.id}</td><td>${r.fecha}</td><td>${r.hora}</td><td>${esc(r.nombre)}</td>
     <td><span class="chip ${r.tipo}">${nombresTipo[r.tipo] || r.tipo}</span>${r.ref_id ? ' folio ' + r.ref_id : ''}${r.anulado_por ? ' <span class="chip anulado">anulado</span>' : ''}</td>
-    <td>${r.origen === 'QR' ? 'QR' : 'Corrección'}</td><td>${esc(r.registrado_por)}</td>
+    <td>${esc(origenes[r.origen] || r.origen)}</td><td>${esc(r.registrado_por)}</td>
     <td>${esc(r.motivo || r.kiosco || '')}${r.lat ? ` <a target="_blank" rel="noopener" href="https://maps.google.com/?q=${r.lat},${r.lon}">mapa</a>` : ''}</td>
     <td>${r.tipo !== 'ANULACION' && !r.anulado_por ? `<button class="sec" onclick="abrirAnulacion(${r.id})">Anular</button>` : ''}</td></tr>`).join('')
     || '<tr><td colspan="9" class="muted">Sin registros en el periodo.</td></tr>';
@@ -335,13 +418,14 @@ $('fCorr').onsubmit = conAviso(async (e) => {
 const cargarEmpleados = conAviso(async () => {
   empleados = await api('/api/admin/empleados');
   document.querySelectorAll('.selEmp').forEach((s) => {
-    const todos = ['jEmp', 'rEmp', 'eEmp'].includes(s.id);
+    const todos = ['jEmp', 'rEmp', 'eEmp', 'dEmp'].includes(s.id), antes = s.value;
     s.innerHTML = (todos ? '<option value="">Todos</option>' : '') + empleados.filter((e) => e.activo || todos)
       .map((e) => `<option value="${e.id}">${esc(e.numero)} · ${esc(e.nombre)}</option>`).join('');
+    if (antes) s.value = antes;
   });
-  $('tEmp').innerHTML = empleados.map((e) => `<tr><td>${esc(e.numero)}</td><td>${esc(e.nombre)}</td><td>${esc(e.puesto)}</td><td>${esc(e.rfc)}</td>
-    <td>${e.celular ? 'Vinculado' : '<span class="muted">Sin vincular</span>'}</td>
-    <td>${e.activo ? '<span class="chip DENTRO">Activo</span>' : '<span class="chip">Baja</span>'}</td>
+  $('tEmp').innerHTML = empleados.map((e) => `<tr><td>${esc(e.numero)}</td><td>${esc(e.nombre)}</td><td>${esc(e.puesto)}</td><td>${e.curp ? esc(e.curp) : '<span class="chip anulado">Falta</span>'}</td>
+    <td>${e.celular ? 'Vinculado' : '<span class="muted">Sin vincular</span>'}${e.teletrabajo ? ' · teletrabajo' : ''}${e.celular && e.pin_temporal ? ' · falta cambiar NIP' : ''}</td>
+    <td>${e.activo ? '<span class="chip DENTRO">Activo</span>' : `<span class="chip">Baja ${e.fecha_baja || ''}</span>`}</td>
     <td><button class="sec" onclick="editarEmp(${e.id})">Editar</button></td></tr>`).join('')
     || '<tr><td colspan="7" class="muted">Aún no hay personas dadas de alta.</td></tr>';
 });
@@ -351,11 +435,11 @@ $('fEmp').onsubmit = conAviso(async (e) => {
 function editarEmp(id) {
   const e = empleados.find((x) => x.id === id), f = $('fEditEmp'); f.reset();
   f.id.value = e.id; f.nombre.value = e.nombre; f.puesto.value = e.puesto || ''; f.rfc.value = e.rfc || ''; f.curp.value = e.curp || '';
-  f.activo.checked = !!e.activo; f.horas_semana.value = e.horas_semana || ''; $('dEmp').showModal();
+  f.activo.checked = !!e.activo; f.horas_semana.value = e.horas_semana || ''; f.teletrabajo.checked = !!e.teletrabajo; $('dEmp').showModal();
 }
 $('fEditEmp').onsubmit = conAviso(async (e) => {
   e.preventDefault(); const f = e.target;
-  await api('/api/admin/empleados/editar', { id: Number(f.id.value), nombre: f.nombre.value, puesto: f.puesto.value, horas_semana: f.horas_semana.value, rfc: f.rfc.value, curp: f.curp.value,
+  await api('/api/admin/empleados/editar', { id: Number(f.id.value), nombre: f.nombre.value, puesto: f.puesto.value, horas_semana: f.horas_semana.value, teletrabajo: f.teletrabajo.checked, rfc: f.rfc.value, curp: f.curp.value,
     pin: f.pin.value, revocar_celular: f.revocar_celular.checked, activo: f.activo.checked });
   $('dEmp').close(); aviso('Cambios guardados.'); cargarEmpleados();
 });
@@ -370,11 +454,59 @@ const cargarKioscos = conAviso(async () => {
 $('fKiosco').onsubmit = conAviso(async (e) => { e.preventDefault(); await api('/api/admin/kioscos', datos(e.target)); e.target.reset(); cargarKioscos(); });
 const estadoKiosco = conAviso(async (id, activo) => { await api('/api/admin/kioscos/estado', { id, activo }); cargarKioscos(); });
 
+// Incidencias
+const cargarIncidencias = conAviso(async () => {
+  const d = await api('/api/admin/incidencias?pendientes=' + $('iFiltro').value);
+  if ($('iFiltro').value) { $('nPend').textContent = d.length; $('nPend').classList.toggle('oculto', !d.length); }
+  $('tInc').innerHTML = d.map((i) => `<tr><td>${i.id}</td><td>${esc(i.nombre)}</td><td>${esc(i.nombre_tipo)}</td><td>${i.desde}${i.hasta !== i.desde ? ' al ' + i.hasta : ''}</td>
+    <td>${esc(i.comentario)}${i.respuesta ? '<div class="muted">Respuesta: ' + esc(i.respuesta) + '</div>' : ''}</td><td>${esc(i.actor)}<div class="muted">${i.fecha}</div></td>
+    <td><span class="chip ${i.estado === 'Aprobada' ? 'DENTRO' : i.estado === 'Rechazada' ? 'anulado' : ''}">${i.estado}</span></td>
+    <td>${i.estado === 'Pendiente' ? `<button class="sec" onclick="abrirResolver(${i.id})">Responder</button>` : ''}</td></tr>`).join('')
+    || '<tr><td colspan="8" class="muted">No hay incidencias que mostrar.</td></tr>';
+});
+$('fInc').onsubmit = conAviso(async (e) => { e.preventDefault(); const r = await api('/api/admin/incidencias', datos(e.target)); e.target.comentario.value = ''; $('iFiltro').value = ''; aviso(`Incidencia registrada (folio ${r.folio}).`); cargarIncidencias(); });
+let resolverId = null;
+function abrirResolver(id) { resolverId = id; $('fRes').reset(); $('dRes').showModal(); }
+$('fRes').onsubmit = conAviso(async (e) => {
+  e.preventDefault();
+  await api('/api/admin/incidencias/resolver', { id: resolverId, aprobada: e.submitter.value === 'si', respuesta: e.target.respuesta.value });
+  $('dRes').close(); aviso('Respuesta guardada. La persona la verá en su celular.'); cargarIncidencias();
+});
+
+// Documentos
+const cargarDocumentos = conAviso(async () => {
+  const d = await api('/api/admin/documentos');
+  $('tDoc').innerHTML = d.map((x) => `<tr><td>${x.folio}</td><td>${x.formato.toUpperCase()}</td><td>${x.desde} al ${x.hasta}</td><td>${x.fecha}</td><td>${esc(x.actor)}</td></tr>`).join('')
+    || '<tr><td colspan="5" class="muted">Aún no se han generado documentos.</td></tr>';
+});
+const documento = conAviso(async (formato) => {
+  const r = await fetch(`/api/admin/documento?formato=${formato}&` + qs('d'));
+  if (!r.ok) throw new Error((await r.json()).error);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob());
+  a.download = /filename="(.+?)"/.exec(r.headers.get('Content-Disposition'))[1]; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  aviso('Documento ' + a.download + ' generado.'); cargarDocumentos();
+});
+$('dArchivo').onchange = conAviso(async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const r = await api('/api/admin/documentos/verificar?sha256=' + h);
+  $('dResultado').innerHTML = r.autentico ? `<div class="msg ok">✓ Documento auténtico: ${r.folio}, generado el ${r.fecha} por ${esc(r.actor)}.</div>`
+    : '<div class="msg err">✗ Este archivo no coincide con ningún documento emitido, o fue modificado.</div>';
+});
+
+// Empresa y respaldos
+$('fEmpresa').onsubmit = conAviso(async (e) => { e.preventDefault(); await api('/api/admin/empresa', datos(e.target)); $('empresa').textContent = e.target.razon_social.value; $('mFalta').classList.add('oculto'); aviso('Datos de la empresa guardados.'); });
+const cargarRespaldos = conAviso(async () => {
+  const d = await api('/api/admin/respaldos');
+  $('tResp').innerHTML = d.map((r) => `<tr><td>${r.nombre}</td><td class="num">${r.kb} KB</td><td><a href="/api/admin/respaldos/descargar?nombre=${r.nombre}">Descargar</a></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Aún no hay respaldos.</td></tr>';
+});
+const crearRespaldo = conAviso(async () => { const r = await api('/api/admin/respaldos', {}); aviso('Respaldo creado: ' + r.nombre); cargarRespaldos(); });
+
 const verificar = conAviso(async () => {
   const r = await api('/api/admin/integridad');
   $('resIntegridad').innerHTML = r.ok
     ? `<div class="msg ok">✓ Cadena íntegra: ${r.total} registros verificados.<br>Último sello: <code>${r.ultimo_hash}</code></div>`
-    : `<div class="msg err">✗ La cadena está rota en el folio ${r.fallo_en}. La base de datos fue alterada fuera del sistema.</div>`;
+    : `<div class="msg err">✗ La cadena ${r.tabla ? 'de ' + r.tabla + ' ' : ''}está rota en el folio ${r.fallo_en}. La base de datos fue alterada fuera del sistema.</div>`;
 });
 const cargarBitacora = conAviso(async () => {
   const d = await api('/api/admin/bitacora');

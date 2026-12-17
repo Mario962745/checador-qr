@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoja de registro alternativo</title>
+<style>
+  body { font: 12px/1.4 system-ui, sans-serif; color: #111; margin: 24px; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { border: 1px solid #999; padding: 4px 6px; text-align: left; }
+  th { background: #f0f0f0; } td { height: 24px; }
+  .dato { display: inline-block; min-width: 190px; border-bottom: 1px solid #000; }
+  @media print { button { display: none; } body { margin: 0; } @page { size: landscape; margin: 12mm; } }
+</style>
+</head>
+<body>
+<button onclick="print()">Imprimir</button>
+<h1>Registro alternativo de la jornada laboral</h1>
+<p>Úsela solo cuando el sistema no esté disponible. Al restablecerse, capture cada renglón en Registros → Agregar registro faltante, marque "Viene de un registro alternativo" y conserve esta hoja.</p>
+<p>Centro de trabajo: <span class="dato"></span> &nbsp; Fecha: <span class="dato"></span></p>
+<p>Causa (falla de internet, luz, equipo): <span class="dato" style="min-width:420px"></span></p>
+<table>
+  <thead><tr><th>No.</th><th style="width:26%">Nombre</th><th>Entrada</th><th>Inicio descanso</th><th>Fin descanso</th><th>Salida</th><th style="width:22%">Firma</th></tr></thead>
+  <tbody id="filas"></tbody>
+</table>
+<p style="margin-top:28px">Responsable del registro (nombre y firma): <span class="dato" style="min-width:320px"></span></p>
+<script>document.getElementById('filas').innerHTML = ('<tr>' + '<td></td>'.repeat(7) + '</tr>').repeat(12);</script>
+</body>
+</html>
